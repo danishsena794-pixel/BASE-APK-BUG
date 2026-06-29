@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulasi Ultimate Dashboard v5</title>
+    <style>
+        :root {
+            --primary: #0066ff;
+            --primary-light: #3b82f6;
+            --primary-dark: #004ecc;
+            --bg-gradient: linear-gradient(135deg, #e0f2fe 0%, #cbd5e1 100%);
+            --white: #ffffff;
+            --text-main: #0f172a;
+            --text-muted: #475569;
+            --shadow-3d: 10px 10px 20px #b8c6d9, -10px -10px 20px #ffffff;
+            --shadow-inset: inset 3px 3px 6px #cbd5e1, inset -3px -3px 6px #ffffff;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+
+        body { background: var(--bg-gradient); min-height: 100vh; display: flex; justify-content: center; align-items: center; overflow: hidden; }
+
+        h2, h3 { color: var(--primary); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 15px; }
+
+        /* KONTAINER KARTU */
+        .card-container {
+            background: var(--white); padding: 35px 30px; border-radius: 20px; width: 100%; max-width: 400px;
+            box-shadow: var(--shadow-3d); border: 1px solid rgba(255, 255, 255, 0.8); text-align: center;
+            display: none; opacity: 0; transform: scale(0.95); transition: all 0.5s ease;
+        }
+        .card-container.active { display: block; animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+        .card-container.wide { max-width: 650px; padding: 25px; }
+        @keyframes popIn { to { opacity: 1; transform: scale(1); } }
+
+        /* ELEMEN FORM & TOMBOL */
+        .input-group { margin-bottom: 15px; text-align: left; }
+        label { display: block; font-size: 11px; font-weight: 700; color: var(--text-muted); margin-bottom: 5px; text-transform: uppercase; }
+        input, select {
+            width: 100%; padding: 12px 14px; font-size: 13px; border: none; border-radius: 10px;
+            background: #f1f5f9; color: var(--text-main); outline: none; box-shadow: var(--shadow-inset); transition: all 0.3s ease;
+        }
+        input:focus, select:focus { box-shadow: 0 0 0 3px rgba(0, 102, 255, 0.2); background: var(--white); }
+
+        .btn-3d {
+            width: 100%; padding: 12px; font-size: 14px; font-weight: bold; color: var(--white);
+            background: var(--primary); border: none; border-radius: 10px; cursor: pointer;
+            border-bottom: 5px solid var(--primary-dark); transition: all 0.1s ease; margin-top: 5px;
+        }
+        .btn-3d:active { transform: translateY(4px); border-bottom: 1px solid var(--primary-dark); }
+        .btn-secondary { background: #e2e8f0; color: var(--text-main); border-bottom: 5px solid #cbd5e1; }
+        .btn-secondary:active { border-bottom: 1px solid #cbd5e1; }
+        .btn-small { padding: 8px; font-size: 12px; border-radius: 8px; }
+
+        /* LOADING FULL SCREEN */
+        #page-loading {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: #000; z-index: 9999; display: none; flex-direction: column;
+            justify-content: flex-end; align-items: center; padding-bottom: 50px;
+        }
+        #page-loading video { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; opacity: 0.7; }
+        .loading-ui { position: relative; z-index: 2; width: 85%; max-width: 600px; text-align: center; }
+        .loading-text-info { color: white; font-size: 18px; font-weight: bold; margin-bottom: 15px; text-shadow: 0 2px 4px rgba(0,0,0,0.8); letter-spacing: 2px; }
+        .progress-container { width: 100%; height: 16px; background: rgba(255,255,255,0.2); border-radius: 50px; overflow: hidden; backdrop-filter: blur(5px); border: 1px solid rgba(255,255,255,0.4); }
+        .progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #3b82f6, #60a5fa); border-radius: 50px; transition: width 0.1s linear; box-shadow: 0 0 10px rgba(59,130,246,0.8); }
+        .progress-text { font-size: 24px; font-weight: 900; color: white; margin-top: 10px; text-shadow: 0 2px 4px rgba(0,0,0,0.8); }
+
+        /* SISTEM NAVIGASI TAB BANYAK */
+        .nav-tabs {
+            display: flex; gap: 6px; margin-bottom: 20px; justify-content: center; flex-wrap: wrap;
+            background: #f1f5f9; padding: 6px; border-radius: 12px; box-shadow: var(--shadow-inset);
+        }
+        .tab-btn {
+            flex: 1 1 20%; padding: 8px 0; border: none; background: transparent; color: var(--text-muted);
+            font-weight: 700; font-size: 11px; border-radius: 8px; cursor: pointer; transition: 0.3s; white-space: nowrap;
+        }
+        .tab-btn.active { background: var(--white); color: var(--primary); box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+        .tab-content { display: none; animation: fadeIn 0.3s ease forwards; text-align: left; }
+        .tab-content.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* LIST & MONITOR & SECTIONS */
+        .list-box { max-height: 180px; overflow-y: auto; background: var(--white); border-radius: 12px; padding: 10px; box-shadow: var(--shadow-inset); font-size: 12px; list-style: none; }
+        .list-box li { padding: 10px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; color: var(--text-main); }
+        .list-box li:last-child { border: none; }
+        .server-item { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-size: 13px; font-weight: 600; padding: 10px; background: #f8fafc; border-radius: 10px; border: 1px solid #e2e8f0; }
+        .status-dot { width: 10px; height: 10px; background-color: #22c55e; border-radius: 50%; display: inline-block; box-shadow: 0 0 8px #22c55e; }
+        
+        .sub-section { background: #f8fafc; padding: 15px; border-radius: 12px; border: 1px solid #e2e8f0; margin-bottom: 15px; }
+        .sub-section h4 { color: var(--primary-dark); font-size: 13px; margin-bottom: 10px; border-bottom: 1px solid #cbd5e1; padding-bottom: 5px;}
+        
+        /* IFRAME MEDIA */
+        .media-frame { width: 100%; height: 200px; border-radius: 10px; border: none; background: #000; box-shadow: 0 4px 8px rgba(0,0,0,0.1); margin-bottom: 10px; }
+
+        .disclaimer { font-size: 10px; color: var(--text-muted); margin-top: 15px; background: #f1f5f9; padding: 8px; border-radius: 8px; text-align: center; }
+    </style>
+</head>
+<body>
+
+    <audio id="bg-music" src="https://files.catbox.moe/3p0atq.mp4" loop></audio>
+
+    <div id="page-login" class="card-container active">
+        <h2>System Login</h2>
+        <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 20px;">Verifikasi Kunci Akses Terminal Ultimate</p>
+        
+        <div class="input-group">
+            <label>Username</label>
+            <input type="text" id="usn-field" placeholder="Menunggu Key..." readonly>
+        </div>
+        <div class="input-group">
+            <label>Password</label>
+            <input type="password" id="pwd-field" placeholder="Menunggu Key..." readonly>
+        </div>
+        
+        <button class="btn-3d btn-secondary" onclick="generateToken()">Get Key</button>
+        <button class="btn-3d" style="margin-top: 10px;" onclick="masukKeLoadingVideo()">Login Sistem</button>
+    </div>
+
+    <div id="page-loading">
+        <video id="load-video" src="https://files.catbox.moe/hqvflu.mp4" playsinline muted></video>
+        <div class="loading-ui">
+            <div class="loading-text-info">MENGHUBUNGKAN KE SERVER...</div>
+            <div class="progress-container">
+                <div class="progress-bar" id="vid-progress"></div>
+            </div>
+            <div class="progress-text" id="vid-percent">0%</div>
+        </div>
+    </div>
+
+    <div id="page-dashboard" class="card-container wide">
+        <h2 style="text-align: center; margin-bottom: 15px;">Ultimate Control Center</h2>
+        
+        <div class="nav-tabs">
+            <button class="tab-btn active" onclick="bukaTab(event, 'tab-kirim')">BUG CHAT</button>
+            <button class="tab-btn" onclick="bukaTab(event, 'tab-grup')">BUG GRUB</button>
+            <button class="tab-btn" onclick="bukaTab(event, 'tab-tools')">TOOLS</button>
+            <button class="tab-btn" onclick="bukaTab(event, 'tab-media')">MEDIA</button>
+            <button class="tab-btn" onclick="bukaTab(event, 'tab-sender')">SENDER</button>
+            <button class="tab-btn" onclick="bukaTab(event, 'tab-server')">SYSTEM</button>
+        </div>
+
+        <div id="tab-kirim" class="tab-content active">
+            <div class="input-group">
+                <label>Nomor WhatsApp Target</label>
+                <input type="text" id="wa-target" placeholder="Contoh: 08123456789">
+            </div>
+            <div class="input-group">
+                <label>Pilih Intensitas Bug</label>
+                <select id="bug-level">
+                    <option value="LOW">LOW (Lagging Render UI)</option>
+                    <option value="MEDIUM">MEDIUM (Screen Freeze)</option>
+                    <option value="HARD">HARD (Force Close)</option>
+                </select>
+            </div>
+            <button class="btn-3d" onclick="eksekusiKirimBug()">Kirim Payload Personal</button>
+        </div>
+
+        <div id="tab-grup" class="tab-content">
+            <div class="input-group">
+                <label>Tautan Undangan / ID Grup WhatsApp</label>
+                <input type="text" id="grup-target" placeholder="https://chat.whatsapp.com/xxx...">
+            </div>
+            <div class="input-group">
+                <label>Jenis Serangan Grup</label>
+                <select id="bug-grup-level">
+                    <option value="DELAY GRUB">DELAY GRUB (Pesan Grup Masuk Lambat/Delay)</option>
+                    <option value="BAND GRUB">BAND GRUB (Membekukan Aktivitas Semua Anggota)</option>
+                </select>
+            </div>
+            <button class="btn-3d" onclick="eksekusiBugGrup()">Eksekusi Bug Grup</button>
+        </div>
+
+        <div id="tab-tools" class="tab-content">
+            <div class="sub-section">
+                <h4>[🔧] Reset Sistem OTP</h4>
+                <div class="input-group" style="margin-bottom:8px;">
+                    <input type="text" id="otp-num" placeholder="Nomor HP Target (08xxx)">
+                </div>
+                <button class="btn-3d btn-secondary btn-small" onclick="resetOTPData()">Reset OTP Nyangkut</button>
+            </div>
+            
+            <div class="sub-section">
+                <h4>[📥] Universal Media Downloader</h4>
+                <div class="input-group" style="margin-bottom:8px;">
+                    <select id="dl-platform">
+                        <option value="TikTok">TikTok (No Watermark)</option>
+                        <option value="YouTube">YouTube (MP4 HD)</option>
+                        <option value="Instagram">Instagram (Reels/Post)</option>
+                    </select>
+                </div>
+                <div class="input-group" style="margin-bottom:8px;">
+                    <input type="text" id="dl-url" placeholder="Paste link video di sini...">
+                </div>
+                <button class="btn-3d btn-small" onclick="unduhMediaTiruan()">Mulai Unduh</button>
+            </div>
+        </div>
+
+        <div id="tab-media" class="tab-content">
+            <div class="sub-section">
+                <h4>[▶️] Nonton YouTube</h4>
+                <iframe class="media-frame" src="https://www.youtube.com/embed/jfKfPfyJRdk" allow="autoplay; encrypted-media" allowfullscreen></iframe>
+            </div>
+            <div class="sub-section">
+                <h4>[🎌] Nonton Anime (Server Cadangan)</h4>
+                <iframe class="media-frame" src="https://www.youtube.com/embed/wq-Q423FzEM" allow="autoplay; encrypted-media" allowfullscreen></iframe>
+            </div>
+        </div>
+
+        <div id="tab-sender" class="tab-content">
+            <div class="input-group">
+                <label>Tambahkan Nomor Sender Baru</label>
+                <input type="text" id="sender-num" placeholder="Ketik nomor pengirim...">
+            </div>
+            <button class="btn-3d btn-secondary" onclick="tambahSenderData()">Hubungkan Sender</button>
+            <ul class="list-box" id="sender-list" style="margin-top:10px;">
+                <li><span>+62 812-9901-221</span> <span style="color:#22c55e; font-weight:bold;">● Ready</span></li>
+            </ul>
+        </div>
+
+        <div id="tab-server" class="tab-content">
+            <div class="server-item">
+                <span>Status Backend:</span><span><span class="status-dot"></span> Online</span>
+            </div>
+            <div class="server-item">
+                <span>Latency Ping:</span><span id="srv-ping" style="color: #22c55e; font-weight:900;">14 ms</span>
+            </div>
+            <button class="btn-3d btn-secondary" style="margin-top:10px; margin-bottom:15px;" onclick="location.reload()">Putuskan Sesi (Logout)</button>
+            
+            <label>RIWAYAT LOG SEMENTARA</label>
+            <ul class="list-box" id="history-list" style="height: 100px;">
+                <li id="empty-history" style="color: var(--text-muted); justify-content:center; align-items:center;">Belum ada aksi terekam.</li>
+            </ul>
+        </div>
+
+        <div class="disclaimer">
+            <strong>Catatan:</strong> Seluruh modul murni interface edukasi UI/UX HTML. Video hanya ilustrasi (embed YouTube standar).
+        </div>
+    </div>
+
+    <script>
+        // --- 1. Fungsi Login ---
+        function generateToken() {
+            const rID = Math.floor(1000 + Math.random() * 9000);
+            const rStr = Math.random().toString(36).substring(2, 6).toUpperCase();
+            document.getElementById('usn-field').value = "ROOT_" + rID;
+            document.getElementById('pwd-field').value = "KEY_" + rStr;
+            document.getElementById('pwd-field').type = "text"; 
+        }
+
+        // --- 2. Animasi Loading (Dimanipulasi Tepat 10 Detik) ---
+        function masukKeLoadingVideo() {
+            const usn = document.getElementById('usn-field').value;
+            const pwd = document.getElementById('pwd-field').value;
+            if (!usn || !pwd) return alert("Klik 'Get Key' dahulu untuk token masuk!");
+
+            document.getElementById('page-login').classList.remove('active');
+            document.getElementById('page-login').style.display = 'none';
+            
+            const loadPage = document.getElementById('page-loading');
+            loadPage.style.display = 'flex'; 
+
+            const video = document.getElementById('load-video');
+            const progressBar = document.getElementById('vid-progress');
+            const percentText = document.getElementById('vid-percent');
+
+            // Coba putar video
+            video.muted = false;
+            video.currentTime = 0;
+            video.play().catch(e => console.log("Video auto-play terblokir", e));
+
+            // Logika Progress Bar (Berjalan 10 detik penuh = 100 step x 100ms)
+            let progress = 0;
+            const loadingInterval = setInterval(() => {
+                progress += 1;
+                progressBar.style.width = progress + "%";
+                percentText.innerText = progress + "%";
+
+                if (progress >= 100) {
+                    clearInterval(loadingInterval);
+                    video.pause();
+                    loadPage.style.display = 'none'; // Matikan loading screen
+                    
+                    // Buka Dashboard
+                    document.getElementById('page-dashboard').classList.add('active');
+                    const bgMusic = document.getElementById('bg-music');
+                    bgMusic.muted = false;
+                    bgMusic.play().catch(e => console.log("Lagu terblokir", e));
+                    
+                    jalankanMonitorServer();
+                }
+            }, 100); // 100 ms dikali 100 iterasi = 10.000 ms (10 Detik)
+        }
+
+        // --- 3. Fungsi Navigasi Tab ---
+        function bukaTab(evt, tabId) {
+            const tabContents = document.getElementsByClassName("tab-content");
+            for (let i = 0; i < tabContents.length; i++) tabContents[i].classList.remove("active");
+            
+            const tabBtns = document.getElementsByClassName("tab-btn");
+            for (let i = 0; i < tabBtns.length; i++) tabBtns[i].classList.remove("active");
+            
+            document.getElementById(tabId).classList.add("active");
+            evt.currentTarget.classList.add("active");
+        }
+
+        // --- 4. Modul Eksekusi Simulasi Suara TTS ---
+        function panggilSuara(teks) {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel(); 
+                const ucapan = new SpeechSynthesisUtterance(teks);
+                ucapan.lang = 'id-ID';
+                ucapan.rate = 0.95; 
+                ucapan.pitch = 1.0;
+                window.speechSynthesis.speak(ucapan);
+            }
+        }
+
+        function catatRiwayat(logText) {
+            const historyList = document.getElementById('history-list');
+            const emptyHint = document.getElementById('empty-history');
+            if (emptyHint) emptyHint.remove(); 
+            const timeNow = new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+            const li = document.createElement('li');
+            li.innerHTML = `<span><b style="color:var(--primary)">[${timeNow}]</b> ${logText}</span> <span style="color:#22c55e;">Sukses ✓</span>`;
+            historyList.insertBefore(li, historyList.firstChild);
+        }
+
+        function eksekusiKirimBug() {
+            const target = document.getElementById('wa-target').value.trim();
+            if(!target) return alert("Masukkan nomor target!");
+            catatRiwayat(`Bug Personal (${target})`);
+            panggilSuara("BUG SUDAH SAYA KIRIM SESUAI PERMINTAAN ANDA TUAN");
+            document.getElementById('wa-target').value = "";
+        }
+
+        // Modul Bug Grup Khusus
+        function eksekusiBugGrup() {
+            const target = document.getElementById('grup-target').value.trim();
+            const level = document.getElementById('bug-grup-level').value;
+            if(!target) return alert("Masukkan Tautan/ID Grup target!");
+            catatRiwayat(`Bug Grup [${level}]`);
+            panggilSuara("BUG GRUP SUDAH DIKIRIM SESUAI PERINTAH TUAN");
+            document.getElementById('grup-target').value = "";
+        }
+
+        // Modul Alat OTP
+        function resetOTPData() {
+            const num = document.getElementById('otp-num').value.trim();
+            if(!num) return alert("Masukkan nomor HP yang OTP-nya menyangkut!");
+            // Efek simulasi loading tombol
+            const btn = event.target;
+            btn.innerText = "Mereload Jaringan OTP...";
+            btn.style.backgroundColor = "#94a3b8";
+            setTimeout(() => {
+                alert(`[BERHASIL] Sesi OTP pada nomor ${num} telah di-reset dari server lokal.`);
+                catatRiwayat(`Reset OTP (${num})`);
+                btn.innerText = "Reset OTP Nyangkut";
+                btn.style.backgroundColor = "";
+                document.getElementById('otp-num').value = "";
+            }, 1500);
+        }
+
+        // Modul Unduhan Dummy
+        function unduhMediaTiruan() {
+            const platform = document.getElementById('dl-platform').value;
+            const url = document.getElementById('dl-url').value.trim();
+            if(!url) return alert("Paste tautan video terlebih dahulu!");
+            const btn = event.target;
+            btn.innerText = "Mengekstrak Link...";
+            setTimeout(() => {
+                alert(`[SIMULASI DOWNLOADER]\n\nPlatform: ${platform}\nStatus: Fitur ini adalah mockup UI. Dalam versi asli, sistem akan mengurai metadata video dari URL.`);
+                btn.innerText = "Mulai Unduh";
+                document.getElementById('dl-url').value = "";
+            }, 2000);
+        }
+
+        function tambahSenderData() {
+            const num = document.getElementById('sender-num').value.trim();
+            if(!num) return alert("Masukkan nomor pengirim!");
+            const list = document.getElementById('sender-list');
+            const li = document.createElement('li');
+            li.innerHTML = `<span>+62 ${num}</span> <span style="color:#22c55e;">● Ready</span>`;
+            list.appendChild(li);
+            document.getElementById('sender-num').value = "";
+        }
+
+        // --- 5. Monitor Server Backend Palsu ---
+        function jalankanMonitorServer() {
+            setInterval(() => {
+                const randomPing = Math.floor(10 + Math.random() * 20);
+                const pingEl = document.getElementById('srv-ping');
+                pingEl.innerText = randomPing + " ms";
+                pingEl.style.color = randomPing > 22 ? "#eab308" : "#22c55e"; 
+            }, 2000);
+        }
+    </script>
+</body>
+</html>
